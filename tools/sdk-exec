@@ -1,0 +1,52 @@
+#!/bin/sh
+# Run an SDK tool inside the IME SDK Apptainer image ($SDK_SIF).
+#
+#   tools/<tool> [args...]          symlink named like the tool
+#   tools/sdk-exec <tool> [args...]  any tool in the image
+#
+# The image may not mount the file system that holds this repository,
+# so the repository root is bound explicitly. Set SDK_BIND (a
+# colon-separated list of paths) to bind other paths instead.
+here=$(cd "$(dirname "$0")" && pwd)
+tool=$(basename "$0")
+
+die() {
+  printf '%s: %s\n' "$tool" "$1" >&2
+  exit 2
+}
+
+if [ "$tool" = sdk-exec ]; then
+  [ $# -gt 0 ] || die "usage: sdk-exec <tool> [args...]"
+  tool=$1
+  shift
+fi
+
+if [ -z "${SDK_SIF:-}" ]; then
+  cat >&2 <<EOF
+$tool: SDK_SIF is not set.
+  Set it to the path of the IME SDK Apptainer image, for example:
+    export SDK_SIF=/path/to/riscv-ime-sdk-openchip-v<version>.sif
+  See "Get the SDK" in README.md.
+EOF
+  exit 2
+fi
+[ -f "$SDK_SIF" ] || die "SDK_SIF=$SDK_SIF: no such file"
+command -v apptainer >/dev/null 2>&1 ||
+  die "apptainer not found in PATH (see \"Requirements\" in README.md)"
+
+binds=""
+if [ -n "${SDK_BIND:-}" ]; then
+  IFS=:
+  for b in $SDK_BIND; do binds="$binds --bind $b"; done
+  unset IFS
+else
+  # Bind the repository at its real path, and also at the path it was
+  # reached through when that path goes through a symlink: the build
+  # passes that path to the tools.
+  logical=$(cd "$here/.." && pwd -L)
+  physical=$(cd "$here/.." && pwd -P)
+  binds="--bind $physical"
+  [ "$logical" = "$physical" ] || binds="$binds --bind $physical:$logical"
+fi
+# shellcheck disable=SC2086
+exec apptainer exec $binds "$SDK_SIF" "$tool" "$@"
