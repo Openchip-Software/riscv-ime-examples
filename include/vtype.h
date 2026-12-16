@@ -59,9 +59,15 @@ static inline uint64_t get_vlenb(void)
   return vlenb;
 }
 
+/*
+ * Set a valid vtype (e64, m1) and vl = VLMAX. Uses the rd != x0 form:
+ * "vsetvli x0, x0, ..." keeps vl and is reserved when the SEW/LMUL ratio
+ * changes, which the Sail model rejects by setting vtype.vill.
+ */
 static inline void rvv_init(void)
 {
-  asm volatile ("vsetvli x0, x0, e64, m1");
+  uint64_t vl;
+  asm volatile ("vsetvli %0, x0, e64, m1" : "=r"(vl));
 }
 
 static inline enum lambda lambda_get(void)
