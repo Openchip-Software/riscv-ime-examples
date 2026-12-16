@@ -83,7 +83,7 @@ grep -E 'vmmacc|vmtl|vmts' build/test-vmmacc-V512-m2.dis
 
 ## Run in the Sail model
 
-The SDK Apptainer image also holds the Sail RISC-V model
+The SDK image (Apptainer or OCI) also holds the Sail RISC-V model
 (`sail_riscv_sim`) with the IME extensions. Sail simulates a bare-metal
 machine, not a Linux process, so the examples are built a second time
 for it, as `build/<name>.sail.elf`: linked at the Sail RAM address with
@@ -174,9 +174,10 @@ The wrapper picks the backend from `RV_CONTAINER_IMAGE`:
   `docker`, `podman` in `PATH`. The current directory is mounted at the
   same path.
 
-Sail is in the SDK Apptainer image. For a Docker/Podman image, note that
-the wrapper sets `PATH` in the container to the toolchain and QEMU
-directories only, so it does not find `sail_riscv_sim` there.
+With a Docker/Podman image, the wrapper sets `PATH` in the container
+itself. Versions of rv-toolchain-wrapper without Sail support leave out
+`/opt/openchip/sail/bin`, so `sail_riscv_sim` is not found: update the
+wrapper, or take it out of `PATH` so that `tools/` is used.
 
 Use an absolute path for a `.sif` image: the wrapper passes it to
 Apptainer as is, so a relative path is resolved against the directory
@@ -186,7 +187,7 @@ mounted, so run `make` from the repository root.
 ### Fallback: tools/
 
 `tools/rv-wrapper.py` is an unmodified copy of `bin/rv-wrapper.py` from
-rv-toolchain-wrapper. The compiler, `objdump`, `qemu-riscv64` and
+rv-toolchain-wrapper, from the version with Sail support. The compiler, `objdump`, `qemu-riscv64` and
 `sail_riscv_sim` entries in `tools/` are symlinks to it; it runs the SDK
 tool named like the symlink. To expose another SDK tool, add a symlink:
 `ln -s rv-wrapper.py tools/<tool>`. `tools/sail-riscv64` and
@@ -208,6 +209,7 @@ can be overridden the same way.
 |---------|-----|
 | `No RV_CONTAINER_IMAGE set` | `export RV_CONTAINER_IMAGE=/abs/path/to/riscv-ime-sdk-openchip-v<version>.sif` or a Docker/Podman image (see *Get the SDK*) |
 | `no container runtime found` | Install Docker or Podman, or set `RV_CONTAINER_RUNTIME`. |
+| `exec: "sail_riscv_sim": executable file not found in $PATH` | The wrapper in `PATH` predates Sail support, or the image has no Sail (see *Toolchain*). |
 | `singularity`: no such file | Install Apptainer (it provides `singularity`), or use a Docker/Podman image. |
 | `lstat .../<name>.sif: no such file or directory` | `RV_CONTAINER_IMAGE` is a relative path. Set it to the absolute path of the image. |
 | `No such file or directory` for a source or output file | The container cannot see that path. Keep sources and outputs under the repository and run `make` from its root. |
